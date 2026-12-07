@@ -65,5 +65,6 @@ public class StaticBatchingAtBuild : IProcessSceneWithReport
         "Assets/EXP3/Maquettes/",
         "Assets/BIM Resources/EXP2_Resources/",
         "Assets/Resources/3dmax_1_1.fbx",
+        "Assets/Maps/", // cartes créées par « Outils BIM VR › Carte : importer un FBX Revit »
     };
 }

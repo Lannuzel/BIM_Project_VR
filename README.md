@@ -26,6 +26,27 @@ a translucent head and body, two eyes that follow the headset, the role displaye
 and the two Touch Pro controllers. The picture is produced by **BIM VR Tools › Capture the avatar**
 (`Assets/Editor/AvatarSnapshot.cs`).
 
+## Related repositories
+
+This application is one of three repositories used by the study; a triad carries the same group
+identifier (`bimNNN`) in all three.
+
+| Repository | Role |
+| --- | --- |
+| [POGS_Fr](https://github.com/Lannuzel/POGS_Fr) | collective-intelligence test battery taken in a browser by each triad; its task scores give the c-factor |
+| **BIM_Project_VR** (this repository) | the VR task: produces the recordings and the end-of-task layout of each headset; it computes no score |
+| [TRACE](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States) | analysis pipeline: reads the exports of POGS_Fr and the files of this application, computes the task-performance score, the nonverbal indices and the report |
+
+Handing a session over to TRACE, either while receiving or afterwards:
+
+```powershell
+python docs/receive_data.py --layout trace --timepoint T1 --group bim012 --out .\data
+python <TRACE>/scripts/ingest_bim_vr.py --source .\sessions --dest .\data --timepoint T1 --group bim012
+```
+
+How the scores of the three repositories are computed and joined is described in
+[TRACE, docs/ECOSYSTEME.md](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States/blob/main/docs/ECOSYSTEME.md).
+
 ## Scenarios
 
 | Scenario | Scene | Task | Status |
@@ -51,7 +72,7 @@ in `docs/history.md`.
 | `docs/reseau.md` | network requirements (Photon ports), pre-session check, behaviour on connection loss (French) |
 | `docs/clavier_natif_quest.md` | study of the native Meta keyboard (not enabled) (French) |
 | `docs/check_session.py` | integrity check of a session's files (see below) |
-| `docs/receive_data.py` | HTTP receiver that collects the session files from the headsets (see below) |
+| `docs/receive_data.py` | HTTP receiver that collects the session files from the headsets (see below); `--layout trace --timepoint T1 --group bimNNN` files them directly in the folder tree expected by TRACE |
 | `docs/check_references.py` | lists (and can restore) assets still referenced by scenes, prefabs or materials but missing from the project; run after any cleanup |
 | `docs/images/` | README illustrations (Git LFS) |
 | `docs/tutoriel/` | Word sources of the tutorial PDF (`Assets/StreamingAssets/PDFs/Tutorial/`), kept out of the APKs |
@@ -83,6 +104,47 @@ meshes in the APK (scenes on disk are untouched). The icons of the XP3 "Génére
 rendered from the prefabs by **Outils BIM VR › Générer les icônes des prefabs XP3**
 (`Assets/Resources/Icone/XP3_*.png`) and assigned by code at scene load. The known build errors
 (Meta package) are listed in `docs/history.md`.
+
+## New map from a Revit FBX
+
+The three scenes ship with their own building, placed and tagged by hand. To run a scenario in
+another building, use **Outils BIM VR › Carte : importer un FBX Revit** (`Assets/Editor/MapImporterWindow.cs`).
+
+1. **In Revit**: open a 3D view that shows only what must be visible in VR (hide furniture the
+   scenario creates itself), then *File › Export › FBX*. Keep the element names: each node is named
+   `<category> <type> [<element id>]`, and that name is what the gaze recording writes.
+2. **In Unity**: open the tool, pick the `.fbx`, give the map an identifier (no spaces) and press
+   *Créer le prefab de carte*. The tool:
+   - copies the file to `Assets/Maps/<map>/`, where the import settings are forced (file units, so
+     a Revit export comes in at real size in metres; no Revit camera or light; no import collider);
+   - classifies the nodes by the Revit category at the start of their name: walls (`Mur…`,
+     `Basic Wall…`) get layer and tag `Wall` and a mesh collider, floors (`Sol…`, `Dalle…`,
+     `Floor…`) get layer and tag `Floor`, a collider and a teleportation area, ceilings
+     (`Plafond…`, `Ceiling…`) get a collider; the prefixes are editable for another Revit template;
+   - applies the scale (1 = real size), puts the reference floor at y = 0 (the scenarios spawn
+     objects and players at y = 0) and centres the building;
+   - saves `Assets/Maps/<map>/<map>.prefab` with a `MapDescriptor` component, and writes next to it
+     `map.json` (identifier, scale, offset, bounds, floor levels) and `nodes.csv`
+     (`Name;Category;RevitElementId;HasCollider`) for the analysis.
+3. **In the scene**: duplicate the scenario scene (*File › Save As*), then press *Créer le prefab
+   et le placer dans la scène ouverte* with *Désactiver les maquettes en place* ticked: the map goes
+   under `Environment` and the previous building is deactivated. Then check by hand:
+   - the role-selection panel and the start position (`StartPlacement`);
+   - XP3 only: ceiling height (`spawnHeightRules` of `ObjectInteractionHandler`, 2.11 m in the
+     original building), `RoofGrill` and `GrillLineReference`, and the clock position
+     (`clockPlacements` in `SessionConfig`);
+   - teleportation: if the scene uses the Meta *Teleport NavMesh*, rebake the `NavMeshSurface`.
+4. **Build**: `BuildExperiments.BuildXP1 … -experimentScene Assets/<path>/<new scene>.unity` builds
+   the APK on the new scene without touching the original one. `StaticBatchingAtBuild` already
+   covers `Assets/Maps/`.
+5. **Analysis**: the map identifier is written in each headset's `*_Session.json` (field `map`,
+   empty for the original buildings). The task-performance score needs a reference solution
+   expressed in the coordinates of the new map: see
+   [TRACE, docs/ECOSYSTEME.md](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States/blob/main/docs/ECOSYSTEME.md).
+
+Only nodes with a collider are seen by the gaze recording; tick *Collider sur les autres nœuds* if
+objects other than walls, floors and ceilings must appear in `ObjectHit`. The tool has been compiled
+but not yet run on a headset: validate the first imported map in the editor before a session.
 
 ## Session configuration
 
@@ -225,18 +287,21 @@ On the headset: `Android/data/<application identifier>/files/Data/`.
 
 | File | Content |
 | --- | --- |
-| `*_Session.json` | manifest: session, role, scene, headset, application version, marker and end times (local, network, UTC), active feedbacks, files produced and their size |
+| `*_Session.json` | manifest: session, role, scene, map (empty for the original building), headset, application version, marker and end times (local, network, UTC), active feedbacks, files produced and their size |
 | `*_Audio.wav` | voice, 16-bit PCM mono 44.1 kHz, starts when the scene loads (`audioFromSceneStart`), synchronisation beep inserted when the activity starts (1 kHz, 0.5 s, `Assets/Resources/SyncSignal.wav`) |
 | `*_EyeTrackingData.csv` | gaze: origin, hit point, object looked at, at frame rate |
 | `*_FaceTrackingData.csv` | 71 facial action units, at frame rate |
 | `*_UsersPositions.csv` | positions, 2 Hz |
-| `*_ChairePositionData.csv` / `*_ReservationPositionData.csv` / `*_CalepinagePositionData.csv` | end-of-session summary: objects, reservations or equipment from all headsets |
+| `*_ChairePositionData.csv` / `*_ReservationPositionData.csv` / `*_CalepinagePositionData.csv` | end-of-session summary: objects, reservations or equipment from all headsets; `;`-separated CSV: `Time;NetTime;Utc;Name;X;Y;Z;RotY` (XP1), `…;Name;Tag;X;Y;Z;RotX;RotY;RotZ;RotW;ScaleX;ScaleY;ScaleZ` (XP2), `…;Name;Type;X;Y;Z;TauxBrassage` (XP3), then `Task Status , Succeed` or `TimeOut` |
 | `*_FeedbackData.csv` | collaborative feedback events, when they were on (see above) |
 
 The gaze, face and position CSV files start with three time columns: `Time` (seconds since the
 application was launched on this headset), `NetTime` (Photon Fusion network clock, identical on
 the three headsets of a session, -1 outside a session) and `Utc` (headset UTC time, ISO 8601).
 Headsets are aligned on `NetTime`. Each CSV contains a `MARKER` line at start and ends with `END`.
+Numbers are written with a decimal point whatever the headset language (files recorded before
+December 2026 follow the headset language, and their end-of-session summaries use a free-form
+layout; TRACE reads both).
 The audio file follows real time: if the microphone capture is interrupted (headset removed, system
 menu), the missing span is filled with silence so that the position in the file stays aligned with
 the CSV files (a warning with the padded duration is logged).

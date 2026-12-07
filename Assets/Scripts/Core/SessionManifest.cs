@@ -24,6 +24,8 @@ public static class SessionManifest
         public string sessionName;
         public string role;
         public string scene;
+        /// <summary>Identifiant de la carte (<see cref="MapDescriptor"/>) ; vide pour le bâtiment d'origine de la scène.</summary>
+        public string map;
         public string applicationId;
         public string applicationVersion;
         public string unityVersion;
@@ -82,6 +84,7 @@ public static class SessionManifest
                 sessionName = SessionConfig.Instance.sessionName,
                 role = NetworkManager.GetLocalPlayerName(),
                 scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                map = MapDescriptor.ActiveId,
                 applicationId = Application.identifier,
                 applicationVersion = Application.version,
                 unityVersion = Application.unityVersion,

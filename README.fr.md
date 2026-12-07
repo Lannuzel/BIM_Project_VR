@@ -25,6 +25,27 @@ tête et corps translucides, deux yeux qui suivent le casque, le rôle affiché 
 les deux manettes Touch Pro. L'image est produite par **Outils BIM VR › Capturer l'avatar**
 (`Assets/Editor/AvatarSnapshot.cs`).
 
+## Dépôts liés
+
+Cette application est l'un des trois dépôts de l'étude ; une triade porte le même identifiant de
+groupe (`bimNNN`) dans les trois.
+
+| Dépôt | Rôle |
+| --- | --- |
+| [POGS_Fr](https://github.com/Lannuzel/POGS_Fr) | batterie d'intelligence collective passée en navigateur par chaque triade ; ses scores de tâches donnent le c-factor |
+| **BIM_Project_VR** (ce dépôt) | la tâche en réalité virtuelle : produit les enregistrements et le bilan de fin de tâche de chaque casque ; ne calcule aucun score |
+| [TRACE](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States) | pipeline d'analyse : lit les exports de POGS_Fr et les fichiers de cette application, calcule le score de performance de tâche, les indices non verbaux et le rapport |
+
+Transmettre une session à TRACE, à la réception ou après coup :
+
+```powershell
+python docs/receive_data.py --layout trace --timepoint T1 --group bim012 --out .\data
+python <TRACE>/scripts/ingest_bim_vr.py --source .\sessions --dest .\data --timepoint T1 --group bim012
+```
+
+Le calcul des scores des trois dépôts et leur jointure sont décrits dans
+[TRACE, docs/ECOSYSTEME.md](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States/blob/main/docs/ECOSYSTEME.md).
+
 ## Scénarios
 
 | Scénario | Scène | Tâche | État |
@@ -50,7 +71,7 @@ dans `docs/historique.md`.
 | `docs/reseau.md` | réseau requis (ports Photon), vérification avant session, comportement en cas de coupure |
 | `docs/clavier_natif_quest.md` | étude du clavier natif Meta (non activé) |
 | `docs/check_session.py` | contrôle d'intégrité des fichiers d'une session (voir ci-dessous) |
-| `docs/receive_data.py` | récepteur HTTP qui collecte les fichiers de session des casques (voir ci-dessous) |
+| `docs/receive_data.py` | récepteur HTTP qui collecte les fichiers de session des casques (voir ci-dessous) ; `--layout trace --timepoint T1 --group bimNNN` les range directement dans l'arborescence attendue par TRACE |
 | `docs/check_references.py` | liste (et peut restaurer) les assets encore référencés par les scènes, prefabs ou matériaux mais absents du projet ; à lancer après tout nettoyage |
 | `docs/images/` | illustrations du README (Git LFS) |
 | `docs/tutoriel/` | sources Word du PDF du tutoriel (`Assets/StreamingAssets/PDFs/Tutorial/`), hors APK |
@@ -82,6 +103,54 @@ maillages dans l'APK (les scènes sur disque ne sont pas modifiées). Les icône
 « Générer … » de XP3 sont rendues à partir des prefabs par **Outils BIM VR › Générer les icônes des
 prefabs XP3** (`Assets/Resources/Icone/XP3_*.png`) et affectées par code au chargement de la scène.
 Les erreurs de build connues (package Meta) sont listées dans `docs/historique.md`.
+
+## Nouvelle carte à partir d'un FBX Revit
+
+Les trois scènes sont livrées avec leur bâtiment, placé et étiqueté à la main. Pour dérouler un
+scénario dans un autre bâtiment, utiliser **Outils BIM VR › Carte : importer un FBX Revit**
+(`Assets/Editor/MapImporterWindow.cs`).
+
+1. **Dans Revit** : ouvrir une vue 3D qui ne montre que ce qui doit être visible en VR (masquer le
+   mobilier que le scénario crée lui-même), puis *Fichier › Exporter › FBX*. Conserver les noms des
+   éléments : chaque nœud s'appelle `<catégorie> <type> [<identifiant d'élément>]`, et c'est ce nom
+   qu'écrit le suivi du regard.
+2. **Dans Unity** : ouvrir l'outil, choisir le `.fbx`, donner un identifiant à la carte (sans
+   espace) et cliquer sur *Créer le prefab de carte*. L'outil :
+   - copie le fichier dans `Assets/Maps/<carte>/`, où les réglages d'import sont imposés (unités du
+     fichier, donc un export Revit arrive à taille réelle, en mètres ; ni caméra ni lumière Revit ;
+     pas de collider d'import) ;
+   - classe les nœuds d'après la catégorie Revit en tête de leur nom : les murs (`Mur…`,
+     `Basic Wall…`) reçoivent la couche et le tag `Wall` et un mesh collider, les sols (`Sol…`,
+     `Dalle…`, `Floor…`) la couche et le tag `Floor`, un collider et une zone de téléportation, les
+     plafonds (`Plafond…`, `Ceiling…`) un collider ; les préfixes sont modifiables pour un autre
+     gabarit Revit ;
+   - applique l'échelle (1 = taille réelle), amène le sol de référence à y = 0 (les scénarios
+     posent objets et joueurs à y = 0) et centre le bâtiment ;
+   - enregistre `Assets/Maps/<carte>/<carte>.prefab` avec un composant `MapDescriptor`, et écrit à
+     côté `map.json` (identifiant, échelle, décalage, emprise, niveaux de sol) et `nodes.csv`
+     (`Name;Category;RevitElementId;HasCollider`) pour l'analyse.
+3. **Dans la scène** : dupliquer la scène du scénario (*Fichier › Enregistrer sous*), puis cliquer
+   sur *Créer le prefab et le placer dans la scène ouverte* en cochant *Désactiver les maquettes en
+   place* : la carte est rangée sous `Environment` et l'ancien bâtiment est désactivé. Vérifier
+   ensuite à la main :
+   - le panneau de choix du rôle et la position de départ (`StartPlacement`) ;
+   - pour XP3 seulement : la hauteur du plafond (`spawnHeightRules` de `ObjectInteractionHandler`,
+     2,11 m dans le bâtiment d'origine), `RoofGrill` et `GrillLineReference`, et la position de
+     l'horloge (`clockPlacements` de `SessionConfig`) ;
+   - la téléportation : si la scène utilise le *Teleport NavMesh* de Meta, recalculer le
+     `NavMeshSurface`.
+4. **Build** : `BuildExperiments.BuildXP1 … -experimentScene Assets/<chemin>/<nouvelle scène>.unity`
+   génère l'APK sur la nouvelle scène sans toucher à celle d'origine. `StaticBatchingAtBuild` couvre
+   déjà `Assets/Maps/`.
+5. **Analyse** : l'identifiant de carte est écrit dans le `*_Session.json` de chaque casque (champ
+   `map`, vide pour les bâtiments d'origine). Le score de performance de tâche demande une solution
+   de référence exprimée dans le repère de la nouvelle carte : voir
+   [TRACE, docs/ECOSYSTEME.md](https://github.com/Lannuzel/TRACE---Traceable-Reproducible-Analysis-of-Collective-Emergent-States/blob/main/docs/ECOSYSTEME.md).
+
+Le suivi du regard ne voit que les nœuds munis d'un collider ; cocher *Collider sur les autres
+nœuds* si d'autres objets que les murs, sols et plafonds doivent apparaître dans `ObjectHit`.
+L'outil a été compilé mais pas encore exécuté sur un casque : valider la première carte importée
+dans l'éditeur avant une passation.
 
 ## Configuration d'une session
 
@@ -229,19 +298,19 @@ Sur le casque : `Android/data/<identifiant de l'application>/files/Data/`.
 
 | Fichier | Contenu |
 | --- | --- |
-| `*_Session.json` | manifeste : session, rôle, scène, casque, version de l'application, heure du marqueur et de fin (locale, réseau, UTC), feedbacks actifs, fichiers produits et leur taille |
+| `*_Session.json` | manifeste : session, rôle, scène, carte (vide pour le bâtiment d'origine), casque, version de l'application, heure du marqueur et de fin (locale, réseau, UTC), feedbacks actifs, fichiers produits et leur taille |
 | `*_Audio.wav` | voix, PCM 16 bits mono 44,1 kHz, démarre au chargement de la scène (`audioFromSceneStart`), bip de synchronisation inséré au lancement de l'activité (1 kHz, 0,5 s, `Assets/Resources/SyncSignal.wav`) |
 | `*_EyeTrackingData.csv` | regard : origine, point d'impact, objet regardé, au framerate |
 | `*_FaceTrackingData.csv` | 71 unités d'action faciales, au framerate |
 | `*_UsersPositions.csv` | positions, 2 Hz |
-| `*_ChairePositionData.csv` / `*_ReservationPositionData.csv` / `*_CalepinagePositionData.csv` | bilan de fin : objets, réservations ou équipements de tous les casques |
+| `*_ChairePositionData.csv` / `*_ReservationPositionData.csv` / `*_CalepinagePositionData.csv` | bilan de fin : objets, réservations ou équipements de tous les casques ; CSV séparé par `;` : `Time;NetTime;Utc;Name;X;Y;Z;RotY` (XP1), `…;Name;Tag;X;Y;Z;RotX;RotY;RotZ;RotW;ScaleX;ScaleY;ScaleZ` (XP2), `…;Name;Type;X;Y;Z;TauxBrassage` (XP3), puis `Task Status , Succeed` ou `TimeOut` |
 | `*_FeedbackData.csv` | événements des feedbacks collaboratifs, s'ils ont été actifs (voir plus haut) |
 
 Les CSV du regard, du visage et des positions commencent par trois colonnes de temps :
 `Time` (secondes depuis le lancement de l'application sur ce casque), `NetTime` (horloge réseau
 Photon Fusion, identique sur les trois casques d'une session, -1 hors session) et `Utc` (heure UTC
 du casque, ISO 8601). L'alignement entre casques se fait sur `NetTime`. Chaque CSV contient une
-ligne `MARKER` au lancement et se termine par `END`. Le fichier audio suit le temps réel : si la
+ligne `MARKER` au lancement et se termine par `END`. Les nombres sont écrits avec un point décimal quelle que soit la langue du casque (les fichiers enregistrés avant décembre 2026 suivent la langue du casque, et leurs bilans de fin ont une mise en forme libre ; TRACE lit les deux). Le fichier audio suit le temps réel : si la
 capture du micro est interrompue (casque retiré, menu système), la durée manquante est comblée par du
 silence pour que la position dans le fichier reste alignée sur les CSV (un avertissement avec la durée
 comblée est consigné). Vérification :

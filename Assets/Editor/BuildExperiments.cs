@@ -14,6 +14,9 @@ using UnityEngine;
 /// Ligne de commande (depuis la racine du projet) :
 ///   Unity.exe -batchmode -nographics -quit -projectPath . -buildTarget Android
 ///             -executeMethod BuildExperiments.BuildXP1 -logFile build_xp1.log [-outputDir C:\dossier]
+///             [-experimentScene Assets/chemin/SceneSurUneAutreCarte.unity]
+/// <c>-experimentScene</c> remplace la scène d'expérience (copie de la scène d'origine sur une autre carte, voir
+/// <see cref="MapImporterWindow"/>) ; l'identifiant d'application et le nom du produit restent ceux de l'expérience.
 /// Menu Unity : Outils BIM VR > Générer l'APK XP1 / XP2 / XP3.
 /// </summary>
 public static class BuildExperiments
@@ -47,6 +50,7 @@ public static class BuildExperiments
 
     private static void Build(string label, string experimentScene, string applicationId)
     {
+        experimentScene = GetArg("-experimentScene") ?? experimentScene;
         string outputDir = GetArg("-outputDir") ?? Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "build"));
         Directory.CreateDirectory(outputDir);
         string apkPath = Path.Combine(outputDir, $"BIM_VR_{label}_{DateTime.Now:yyyyMMdd_HHmm}.apk");
