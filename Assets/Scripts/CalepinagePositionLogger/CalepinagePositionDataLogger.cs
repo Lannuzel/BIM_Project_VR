@@ -32,8 +32,8 @@ public class CalepinagePositionDataLogger : MonoBehaviour
 
         // Initialise le StreamWriter
         writer = new StreamWriter(filePath, false);  // false �crase le fichier existant
-        writer.WriteLine("Time; ID ; Position");
-        writer.WriteLine();
+        // Bilan en vrai CSV « ; » : colonnes de temps communes puis l'équipement (9 novembre 2026, lisible par TRACE).
+        writer.WriteLine(SessionClock.HeaderColumns + ";Name;Type;X;Y;Z;TauxBrassage");
         Debug.Log("Recording started: " + filePath);
     }
 
@@ -43,7 +43,7 @@ public class CalepinagePositionDataLogger : MonoBehaviour
     {
         if (writer != null)
         {
-            writer.WriteLine($"{Time.time};MARKER");
+            writer.WriteLine($"{SessionClock.Stamp()};MARKER");
             writer.Flush(); // Ensure data is written to file immediately
             Debug.Log($"Marker ajouté dans le fichier CSV : {filePath}");
         }
@@ -54,12 +54,8 @@ public class CalepinagePositionDataLogger : MonoBehaviour
     }
     public void AddCalepinagePositionLog(bool status)
     {
-        if(status)
-            writer.WriteLine("Task Status , Succeed");
-        else
-            writer.WriteLine("Task Status , TimeOut");
-
-        writer.WriteLine();
+        writer.WriteLine(status ? "Task Status , Succeed" : "Task Status , TimeOut");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         Debug.LogError("Task Status : " +  status);
         GameObject instantiatedChaires = GameObject.Find("InstantiatedChaires");
         if (instantiatedChaires != null)
@@ -92,7 +88,9 @@ public class CalepinagePositionDataLogger : MonoBehaviour
                     {
                         tauxDeBrassage = proerties.tauxDeBrassage;
                     }
-                    writer.WriteLine(Time.time + "; " + child.name + "; "+ objectType + "; " + child.position.ToString()+ ";  "+ tauxDeBrassage);
+                    Vector3 p = child.position;
+                    writer.WriteLine(string.Join(";", SessionClock.Stamp(), SessionClock.CsvField(child.name), objectType,
+                        p.x.ToString("F3", inv), p.y.ToString("F3", inv), p.z.ToString("F3", inv), tauxDeBrassage.ToString("F3", inv)));
                     Debug.LogError("Calepinage : " + child.name + "  " + objectType + "  " + child.position.ToString() + " Taux de brassage : " + tauxDeBrassage);
                     count++;
                 }

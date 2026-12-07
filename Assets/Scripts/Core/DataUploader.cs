@@ -83,6 +83,7 @@ public class DataUploader : MonoBehaviour
             var form = new WWWForm();
             form.AddField("session", manifest.sessionName ?? "");
             form.AddField("role", manifest.role ?? "");
+            form.AddField("scene", manifest.scene ?? "");
             form.AddField("device", manifest.deviceName ?? "");
             form.AddField("markerUtc", manifest.markerUtc ?? "");
             form.AddBinaryData("file", bytes, name, "application/octet-stream");

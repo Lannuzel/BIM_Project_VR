@@ -35,8 +35,8 @@ public class ChairPositionDataLogger : MonoBehaviour
         filePath = Path.Combine(folderPath, fileName);
 
         writer = new StreamWriter(filePath, false) { AutoFlush = true };
-        writer.WriteLine("Time; ID ; Position");
-        writer.WriteLine();
+        // Bilan en vrai CSV « ; » : colonnes de temps communes puis l'objet (9 novembre 2026, lisible par TRACE).
+        writer.WriteLine(SessionClock.HeaderColumns + ";Name;X;Y;Z;RotY");
         isRecording = true;
         Debug.Log("Recording started: " + filePath);
     }
@@ -45,7 +45,7 @@ public class ChairPositionDataLogger : MonoBehaviour
     {
         if (writer != null)
         {
-            writer.WriteLine($"{Time.time};MARKER");
+            writer.WriteLine($"{SessionClock.Stamp()};MARKER");
             writer.Flush();
             Debug.Log($"Marker ajouté dans le fichier CSV : {filePath}");
         }
@@ -94,14 +94,16 @@ public class ChairPositionDataLogger : MonoBehaviour
         if (writer == null) return;
 
         writer.WriteLine(status ? "Task Status , Succeed" : "Task Status , TimeOut");
-        writer.WriteLine();
         Debug.Log("Task Status : " + status);
 
-        writer.WriteLine("time, name, position.x, position.y, position.z, rotation.y");
+        // Lignes au format de l'en-tête (Time;NetTime;Utc;Name;X;Y;Z;RotY), nombres en culture invariante.
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         int count = 0;
         foreach (var t in CollectObjects())
         {
-            writer.WriteLine(Time.time + ", " + t.name + ", " + t.position.x.ToString("F3") + ", " + t.position.y.ToString("F3") + ", " + t.position.z.ToString("F3") + ", " + t.eulerAngles.y.ToString("F1"));
+            writer.WriteLine(string.Join(";", SessionClock.Stamp(), SessionClock.CsvField(t.name),
+                t.position.x.ToString("F3", inv), t.position.y.ToString("F3", inv), t.position.z.ToString("F3", inv),
+                t.eulerAngles.y.ToString("F1", inv)));
             count++;
         }
         writer.Flush();

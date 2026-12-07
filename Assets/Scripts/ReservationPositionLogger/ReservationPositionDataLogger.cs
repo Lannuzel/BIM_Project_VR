@@ -35,8 +35,8 @@ public class ReservationPositionDataLogger : MonoBehaviour
         filePath = Path.Combine(folderPath, fileName);
 
         writer = new StreamWriter(filePath, false) { AutoFlush = true };
-        writer.WriteLine("Time; ID ; Position");
-        writer.WriteLine();
+        // Bilan en vrai CSV « ; » : colonnes de temps communes puis l'objet (9 novembre 2026, lisible par TRACE).
+        writer.WriteLine(SessionClock.HeaderColumns + ";Name;Tag;X;Y;Z;RotX;RotY;RotZ;RotW;ScaleX;ScaleY;ScaleZ");
         isRecording = true;
         Debug.Log("Recording started: " + filePath);
     }
@@ -45,7 +45,7 @@ public class ReservationPositionDataLogger : MonoBehaviour
     {
         if (writer != null)
         {
-            writer.WriteLine($"{Time.time};MARKER");
+            writer.WriteLine($"{SessionClock.Stamp()};MARKER");
             writer.Flush();
             Debug.Log($"Marker ajouté dans le fichier CSV : {filePath}");
         }
@@ -85,15 +85,19 @@ public class ReservationPositionDataLogger : MonoBehaviour
         if (writer == null) return;
 
         writer.WriteLine(status ? "Task Status , Succeed" : "Task Status , TimeOut");
-        writer.WriteLine();
         Debug.Log("Task Status : " + status);
 
-        writer.WriteLine("time,name,tag, position.x , position.y, position.z, rotation.x ,rotation.y ,rotation.z, rotation.w , scaleX ,scaleY, scaleZ");
+        // Lignes au format de l'en-tête, nombres en culture invariante.
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         int count = 0;
         foreach (var child in CollectObjects())
         {
             Vector3 s = child.lossyScale;
-            writer.WriteLine(Time.time + ", " + child.name + ", " + child.tag + ", " + child.position.x.ToString("F3") + ", " + child.position.y.ToString("F3") + ", " + child.position.z.ToString("F3") + ", " + child.rotation.x.ToString("F3") + ", " + child.rotation.y.ToString("F3") + ", " + child.rotation.z.ToString("F3") + ", " + child.rotation.w.ToString("F3") + ", " + s.x.ToString("F3") + ", " + s.y.ToString("F3") + ", " + s.z.ToString("F3"));
+            Quaternion q = child.rotation;
+            writer.WriteLine(string.Join(";", SessionClock.Stamp(), SessionClock.CsvField(child.name), SessionClock.CsvField(child.tag),
+                child.position.x.ToString("F3", inv), child.position.y.ToString("F3", inv), child.position.z.ToString("F3", inv),
+                q.x.ToString("F3", inv), q.y.ToString("F3", inv), q.z.ToString("F3", inv), q.w.ToString("F3", inv),
+                s.x.ToString("F3", inv), s.y.ToString("F3", inv), s.z.ToString("F3", inv)));
             count++;
         }
         writer.Flush();
