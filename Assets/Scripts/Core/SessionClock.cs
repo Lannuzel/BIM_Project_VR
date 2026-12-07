@@ -34,6 +34,13 @@ public static class SessionClock
     public static string UtcIso => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>Les trois valeurs de temps séparées par « ; », dans l'ordre de <see cref="HeaderColumns"/>.</summary>
+    /// <summary>Champ texte sûr pour un CSV « ; » : séparateur et retours à la ligne remplacés.</summary>
+    public static string CsvField(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return s.Replace(';', ',').Replace('\r', ' ').Replace('\n', ' ');
+    }
+
     public static string Stamp()
     {
         return Time.time.ToString(CultureInfo.InvariantCulture) + ";" +

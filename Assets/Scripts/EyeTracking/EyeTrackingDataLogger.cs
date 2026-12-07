@@ -53,8 +53,13 @@ public class EyeTrackingDataLogger : MonoBehaviour
     {
         if (isRecording && eyeTrackingRay != null && eyeTrackingRay.TryGetRayHit(out RaycastHit hit))
         {
-            writer.WriteLine($"{SessionClock.Stamp()};{eyeTrackingRay.transform.position.x};{eyeTrackingRay.transform.position.y};{eyeTrackingRay.transform.position.z};" +
-                                $"{hit.point.x};{hit.point.y};{hit.point.z};{hit.transform.name}");
+            // Culture invariante (point décimal) et nom d'objet sans « ; » : un seul format pour les analyses (9 novembre 2026).
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            Vector3 o = eyeTrackingRay.transform.position;
+            writer.WriteLine(string.Join(";", SessionClock.Stamp(),
+                o.x.ToString("F4", inv), o.y.ToString("F4", inv), o.z.ToString("F4", inv),
+                hit.point.x.ToString("F4", inv), hit.point.y.ToString("F4", inv), hit.point.z.ToString("F4", inv),
+                SessionClock.CsvField(hit.transform.name)));
             SampleCount++;
         }
     }

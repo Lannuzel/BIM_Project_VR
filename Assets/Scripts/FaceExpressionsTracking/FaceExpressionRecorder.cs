@@ -96,7 +96,9 @@ public class FaceTrackingRecorder : MonoBehaviour
                 }
 
                 float weight = faceExpressions.GetWeight((OVRFaceExpressions.FaceExpression)expression);
-                writer.Write($";{weight:F4}"); // Valeur formatée
+                // Culture invariante (point décimal) quelle que soit la langue du casque : les analyses (TRACE) lisent
+                // un seul format ; auparavant un casque en français écrivait « 0,1234 » (9 novembre 2026).
+                writer.Write(";" + weight.ToString("F4", System.Globalization.CultureInfo.InvariantCulture));
             }
 
             SampleCount++;

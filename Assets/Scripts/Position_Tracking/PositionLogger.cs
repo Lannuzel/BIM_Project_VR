@@ -78,7 +78,8 @@ public class PositionLogger : MonoBehaviour
             if (user != null)
             {
                 Vector3 position = user.GetCurrentPosition();
-                writer.Write($";{position.x:F4};{position.y:F4};{position.z:F4}");
+                var inv = System.Globalization.CultureInfo.InvariantCulture; // point décimal quelle que soit la langue du casque
+                writer.Write(";" + position.x.ToString("F4", inv) + ";" + position.y.ToString("F4", inv) + ";" + position.z.ToString("F4", inv));
             }
             else
             {
